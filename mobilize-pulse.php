@@ -3,7 +3,7 @@
  * Plugin Name:       Mobilize Pulse
  * Plugin URI:        https://mobilizepulse.com/
  * Description:       Cookieless, privacy-first website analytics from Mobilize Cloud. Needs a Mobilize Pulse account. No cookies or device storage, and no IP addresses kept.
- * Version:           1.0.1
+ * Version:           1.1.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Mobilize Cloud
@@ -26,7 +26,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('MOBILIZE_PULSE_VERSION', '1.0.1');
+define('MOBILIZE_PULSE_VERSION', '1.1.1');
 define('MOBILIZE_PULSE_FILE', __FILE__);
 
 require_once __DIR__ . '/includes/class-connect.php';
@@ -35,6 +35,7 @@ require_once __DIR__ . '/includes/class-proxy.php';
 require_once __DIR__ . '/includes/class-stats.php';
 require_once __DIR__ . '/includes/class-widgets.php';
 require_once __DIR__ . '/includes/class-overview.php';
+require_once __DIR__ . '/includes/class-post-stats.php';
 
 final class Mobilize_Pulse
 {
@@ -49,6 +50,7 @@ final class Mobilize_Pulse
         Mobilize_Pulse_Proxy::init();
         Mobilize_Pulse_Stats::init();
         Mobilize_Pulse_Widgets::init();
+        Mobilize_Pulse_Post_Stats::init();
         add_action('admin_enqueue_scripts', [__CLASS__, 'admin_scripts']);
         add_action('wp_ajax_mobilize_pulse_test', [__CLASS__, 'ajax_test_connection']);
 
@@ -92,6 +94,8 @@ final class Mobilize_Pulse
             // Dashboard widgets (0.5): on by default for administrators; 'editors' also shows them to editors.
             'widgets'       => '1',
             'widget_access' => 'admins',
+            // Page numbers (1.1): Views column in content lists, block editor panel, pages losing visits. Same people as the widgets.
+            'post_stats'    => '1',
             // Filled by "Connect to Mobilize Pulse": what this site is connected to (display only).
             'property_name' => '',
             'account_name'  => '',
@@ -273,9 +277,33 @@ final class Mobilize_Pulse
             . "document.addEventListener('wpformsAjaxSubmitSuccess',function(e){pulse('Form Submit',{form:'wpforms-'+(e.detail&&e.detail.formId||'')});});"
             // Gravity Forms
             . "if(window.jQuery){jQuery(document).on('gform_confirmation_loaded',function(event,formId){pulse('Form Submit',{form:'gf-'+formId});});}"
+            . self::more_forms_script()
             . self::purchase_script()
             . '})();';
         wp_print_inline_script_tag($js, self::hands_off());
+    }
+
+    /**
+     * Form builders added in 1.1 (each fires a jQuery event after a successful AJAX submit; ids only, never field values):
+     * Elementor Pro (submit_success), Ninja Forms (nfFormSubmitResponse), Fluent Forms (fluentform_submission_success),
+     * Formidable (frmFormComplete) and Forminator (forminator:form:submit:success). A form that both fires an event and
+     * shows a thank-you page counts once: each submit marks its form element for a few seconds. Public for tests.
+     */
+    public static function more_forms_script(): string
+    {
+        return 'if(window.jQuery){var $=window.jQuery,d=$(document),once=function(el,name){var f=el&&el.jquery?el[0]:el;if(f&&f.nodeType===1){if(f.__mpSent)return;f.__mpSent=1;setTimeout(function(){f.__mpSent=0;},3000);}pulse("Form Submit",{form:name});},'
+            . 'idOf=function(el,attrs){var f=el&&el.jquery?el:$(el);for(var i=0;i<attrs.length;i++){var v=f.attr(attrs[i])||f.find("[name=\""+attrs[i]+"\"]").val();if(v)return String(v).slice(0,40);}return "";};'
+            // Elementor Pro: the form element is the event target; form_id is a hidden field.
+            . 'd.on("submit_success",function(e){if(!e.target||!$(e.target).hasClass("elementor-form"))return;once(e.target,"elementor-"+idOf(e.target,["form_id","name"]));});'
+            // Ninja Forms: the response carries the form id.
+            . 'd.on("nfFormSubmitResponse",function(e,r){var id=r&&(r.id||(r.response&&r.response.data&&r.response.data.form_id))||"";once(null,"ninja-"+String(id).slice(0,40));});'
+            // Fluent Forms: data.form is the jQuery form, with data-form_id.
+            . '$(document.body).on("fluentform_submission_success",function(e,data){var f=data&&data.form;once(f,"fluent-"+(f?(f.attr("data-form_id")||f.data("form_id")||""):""));});'
+            // Formidable: (event, form, response); the form id is a hidden field.
+            . 'd.on("frmFormComplete",function(e,form){once(form,"formidable-"+idOf(form,["form_id"]));});'
+            // Forminator: the form element is the event target, data-form-id on it.
+            . 'd.on("forminator:form:submit:success",function(e){once(e.target,"forminator-"+(e.target&&$(e.target).attr("data-form-id")||""));});'
+            . '}';
     }
 
     /**
@@ -402,6 +430,7 @@ final class Mobilize_Pulse
             'proxy_mode'      => empty($input['proxy_mode']) ? '0' : '1',
             'widgets'         => empty($input['widgets']) ? '0' : '1',
             'widget_access'   => ($input['widget_access'] ?? '') === 'editors' ? 'editors' : 'admins',
+            'post_stats'      => empty($input['post_stats']) ? '0' : '1',
             // A hand-edited site key means this is no longer the connected property.
             'property_name'   => $same_site ? $old['property_name'] : '',
             'account_name'    => $same_site ? $old['account_name'] : '',
@@ -593,6 +622,7 @@ final class Mobilize_Pulse
                         <h2 id="mp-h-widgets" class="mp-card-title"><?php esc_html_e('Dashboard widgets', 'mobilize-pulse'); ?></h2>
                         <p class="mp-card-intro"><?php esc_html_e('Visitors, pageviews and leads for the last 30 days, a traffic chart and your top pages and sources, on the WordPress dashboard.', 'mobilize-pulse'); ?></p>
                         <?php self::toggle('widgets', __('Show Mobilize Pulse on the dashboard', 'mobilize-pulse'), __('Numbers are read with the server key and refreshed every 10 minutes. Only totals are shown, never individual visitors.', 'mobilize-pulse'), $s); ?>
+                        <?php self::toggle('post_stats', __('Show page numbers next to your content', 'mobilize-pulse'), __('A Views (30 days) column in the Posts and Pages lists, a Mobilize Pulse panel in the editor, and the pages losing visits on Pulse › Overview. Refreshed every hour.', 'mobilize-pulse'), $s); ?>
                         <fieldset class="mp-field">
                             <legend><?php esc_html_e('Who sees them', 'mobilize-pulse'); ?></legend>
                             <div class="mp-choice">
@@ -605,7 +635,7 @@ final class Mobilize_Pulse
                     <section class="mp-card" aria-labelledby="mp-h-goals">
                         <h2 id="mp-h-goals" class="mp-card-title"><?php esc_html_e('Goals', 'mobilize-pulse'); ?></h2>
                         <p class="mp-card-intro"><?php esc_html_e('Count form submissions and sales as conversions, with no extra code.', 'mobilize-pulse'); ?></p>
-                        <?php self::toggle('auto_goals', __('Track forms and purchases automatically', 'mobilize-pulse'), __('Contact Form 7, WPForms and Gravity Forms submissions, and WooCommerce purchases with their order value.', 'mobilize-pulse'), $s); ?>
+                        <?php self::toggle('auto_goals', __('Track forms and purchases automatically', 'mobilize-pulse'), __('Contact Form 7, WPForms, Gravity Forms, Elementor Pro, Ninja Forms, Fluent Forms, Formidable and Forminator submissions, and WooCommerce purchases with their order value.', 'mobilize-pulse'), $s); ?>
                         <div class="mp-field">
                             <label for="mp-goal-params"><?php esc_html_e('Thank-you parameters', 'mobilize-pulse'); ?></label>
                             <input id="mp-goal-params" class="mp-input" name="<?php echo esc_attr($name); ?>[goal_params]" value="<?php echo esc_attr($s['goal_params']); ?>" placeholder="sent" />

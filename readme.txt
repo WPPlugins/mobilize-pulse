@@ -4,7 +4,7 @@ Tags: analytics, privacy, cookieless, statistics, web analytics
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -34,7 +34,7 @@ Tracked automatically (no settings): pageviews (including single-page apps), eng
 
 Optional:
 
-* Goals for Contact Form 7, WPForms and Gravity Forms submissions ("Form Submit") and WooCommerce orders ("Purchase", with order value and currency only, never customer details).
+* Goals for Contact Form 7, WPForms, Gravity Forms, Elementor Pro, Ninja Forms, Fluent Forms, Formidable and Forminator submissions ("Form Submit") and WooCommerce orders ("Purchase", with order value and currency only, never customer details).
 * Thank-you parameters: pages that open with e.g. `?sent=contact` after a theme form record a Form Submit goal.
 * AI crawler and assistant visits (ChatGPT, Claude, Perplexity, Gemini and others), which don't run JavaScript, reported from the server.
 * Change markers: plugin, theme and WordPress updates and new posts appear on your Pulse charts.
@@ -58,10 +58,11 @@ This plugin connects to Mobilize Pulse, a service run by Mobilize Cloud (https:/
 * Proxy mode (if on): the tracker script is downloaded from the collector by your server and cached for up to 6 hours.
 * "Test connection" on the settings page: your site key and server key, to check them. Nothing is recorded.
 
-**Mobilize Pulse dashboard** (`https://app.mobilizepulse.com`). Used in two cases:
+**Mobilize Pulse dashboard** (`https://app.mobilizepulse.com`). Used in three cases:
 
 * **Connect to Mobilize Pulse**, when an administrator presses it: your site's home address goes to the dashboard, and after you sign in and pick a property your server fetches that property's keys from it (a single-use code, verified with PKCE).
 * **Dashboard widgets and Pulse › Overview** (if a server key is set): when someone allowed to see them opens the WordPress dashboard or Pulse › Overview, your server sends your site key, server key and the chosen range (7, 30 or 90 days) to the dashboard and receives the property's totals for that range. Nothing about your visitors or your WordPress users is sent. The answer is cached on your site for 10 minutes.
+* **Page numbers** (if on and a server key is set): when someone allowed to see Pulse numbers opens a content list, the block editor or Pulse › Overview, your server sends your site key and server key to the dashboard and receives the last 30 days of pageviews, visitors and visits per page address, plus the pages losing visits. Nothing about your visitors, your content or your WordPress users is sent. The answer is cached on your site for an hour.
 
 Terms of use: https://mobilizepulse.com/terms · Privacy policy: https://mobilizepulse.com/privacy
 
@@ -108,8 +109,17 @@ Each tracker event becomes one small request to WordPress: page views, engaged t
 
 == Changelog ==
 
-= 1.0.1 =
+= 1.1.1 =
 * The Pulse menu now sits after the core WordPress menu items instead of near the top.
+
+= 1.0.1 =
+* The Pulse menu now sits after the core WordPress menu items instead of near the top (the first WordPress.org release).
+
+= 1.1.0 =
+* Page numbers next to your content: a "Views (30 days)" column in the Posts, Pages and other content lists, and a Mobilize Pulse panel in the block editor with the page's pageviews, visitors and visits started there.
+* Pulse › Overview lists the pages losing visits against the 30 days before, with a link to edit each one.
+* Automatic form goals for Elementor Pro, Ninja Forms, Fluent Forms, Formidable and Forminator (form ids only, never what people typed).
+* New setting "Show page numbers next to your content" (on by default; same people as the dashboard widgets).
 
 = 1.0.0 =
 * First release on the WordPress.org Plugin Directory. Same features as 0.5.1; no code or settings changes.
@@ -156,8 +166,11 @@ Each tracker event becomes one small request to WordPress: page views, engaged t
 
 == Upgrade Notice ==
 
-= 1.0.1 =
+= 1.1.1 =
 Moves the Pulse menu below the core WordPress menu items.
+
+= 1.1.0 =
+Adds page numbers to the Posts and Pages lists and the editor, pages losing visits on Pulse › Overview, and goals for five more form builders.
 
 = 1.0.0 =
 First WordPress.org release. Nothing changes on your site; no settings change.

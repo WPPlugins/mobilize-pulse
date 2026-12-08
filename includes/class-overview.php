@@ -115,6 +115,7 @@ final class Mobilize_Pulse_Overview
                             </ol>
                         </section>
                     <?php endforeach; ?>
+                    <?php Mobilize_Pulse_Post_Stats::render_losing_card(); ?>
                 </div>
 
                 <div class="mp-savebar mp-overview-foot">
